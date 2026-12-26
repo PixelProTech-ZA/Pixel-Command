@@ -1,0 +1,14 @@
+worker.js
+wrangler.toml
+package.json
+package-lock.json
+README.md
+test.mjs
+.assetsignore
+.gitignore
+.dev.vars
+.wrangler
+node_modules
+.git
+local.mjs
+pixel-local.db
