@@ -174,6 +174,20 @@ async function call(url, init) {
     throw e instanceof Err ? e : new Err(502, 'Provider did not respond.');
   } finally { clearTimeout(timer); }
 }
+const FALLBACK_GEMINI = 'gemini-3.5-flash-lite';
+async function geminiCall(model, init) {
+  const url = m => `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:streamGenerateContent?alt=sse`;
+  const busy = e => e.message === 'Provider error (503).';
+  try { return await call(url(model), init); }
+  catch (e) {
+    if (busy(e)) {
+      await new Promise(r => setTimeout(r, 2000));
+      try { return await call(url(model), init); }
+      catch (again) { if (!busy(again) && again.message !== 'Provider did not respond.') throw again; }
+    } else if (e.message !== 'Provider did not respond.') throw e;
+    return call(url(FALLBACK_GEMINI), init);
+  }
+}
 // To add a provider: add an entry with key(env), model(env, settings) and stream().
 const PROVIDERS = {
   gemini: {
@@ -181,7 +195,7 @@ const PROVIDERS = {
     key: env => env.GEMINI_API_KEY,
     model: (env, s) => s.gemini_model || env.GEMINI_MODEL || DEFAULT_GEMINI,
     async *stream({ key, model, system, messages, web, usage, sources }) {
-      const res = await call(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, {
+      const res = await geminiCall(model, {
         method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
         body: JSON.stringify({ system_instruction: { parts: [{ text: system }] }, contents: messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })), ...(web && { tools: [{ google_search: {} }] }) })
       });
