@@ -10,7 +10,7 @@ run_worker_first = ["/api/*"]
 [[d1_databases]]
 binding = "DB"
 database_name = "pixel-command"
-database_id = "YOUR-ID"
+database_id = "1a2b3c4d-1234-5678-9abc-1a2b3c4d5e6f"
 
 [triggers]
 crons = ["0 5 * * *"]
