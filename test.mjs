@@ -1,4 +1,6 @@
-// Acceptance tests. Run `npm run dev` with .dev.vars containing SETUP_TOKEN, then: node test.mjs
+// Acceptance tests. Use a throwaway database:
+//   DB_FILE=:memory: SETUP_TOKEN=test-setup-token-1234567890 node local.mjs
+//   SETUP_TOKEN=test-setup-token-1234567890 node test.mjs
 const B = process.env.BASE || 'http://127.0.0.1:8787';
 let jar = '', pass = 0, fail = 0;
 const req = async (path, method = 'GET', body, headers = {}) => {
@@ -9,7 +11,7 @@ const req = async (path, method = 'GET', body, headers = {}) => {
 const ok = (name, cond) => { cond ? pass++ : fail++; console.log(cond ? 'PASS' : 'FAIL', name); };
 const creds = { email: 'director@example.com', password: 'correct-horse-battery-9' };
 
-for (const f of ['/worker.js', '/wrangler.toml', '/.dev.vars', '/README.md', '/test.mjs', '/package.json']) ok('not public: ' + f, (await req(f)).status === 404);
+for (const f of ['/worker.js', '/wrangler.toml', '/.dev.vars', '/README.md', '/test.mjs', '/package.json', '/local.mjs', '/pixel-local.db']) ok('not public: ' + f, (await req(f)).status === 404);
 ok('no access without login', (await req('/api/records/project')).status === 401 && (await req('/api/export')).status === 401);
 ok('setup rejects wrong token', (await req('/api/setup', 'POST', { ...creds, token: 'nope' })).status === 403);
 ok('setup works', (await req('/api/setup', 'POST', { ...creds, token: process.env.SETUP_TOKEN })).status === 200);

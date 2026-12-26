@@ -5,24 +5,59 @@ Installable PWA + Cloudflare Worker + D1 database. All files sit flat in the rep
 
 **Keep this repository private** (the starting company records are in `worker.js`).
 
-## Deploy (works from a phone browser)
+## Deploy from a terminal
+Test locally first. Run these from the project folder on a computer (Windows, macOS or Linux).
+Wrangler, Cloudflare's tool, does not run natively in Termux.
 
-1. **Repo:** create a private GitHub repo and upload every file, including `.assetsignore`, `.gitignore` and `_headers`. `.assetsignore` stops your server code being published, so check it is there.
-2. **Database:** Cloudflare dashboard → Storage & Databases → D1 → Create database `pixel-command`. Copy its ID into `database_id` in `wrangler.toml` and commit.
-3. **Worker:** Workers & Pages → Create → Import a repository → pick the repo → Deploy. Then open the Worker → Settings → Variables and Secrets → add a **Secret** `SETUP_TOKEN` (a long random text, 16+ characters).
-4. **AI (when ready):** add the Secret `GEMINI_API_KEY`. Optional: `NVIDIA_API_KEY`, `GEMINI_MODEL`, `NVIDIA_MODEL`, `AI_DAILY_LIMIT` (default 200). The app leaves demo mode by itself.
-5. **First sign in:** open the `workers.dev` address, enter the setup token, your email and a new password. Then turn on two-factor in System Settings.
-6. **Install on Android:** Chrome → menu → Add to Home screen / Install app.
-7. **Domain (optional):** Worker → Settings → Domains → add e.g. `command.pixelprotechsolutions.co.za` (the domain must be on Cloudflare).
+```
+git init && git add . && git commit -m "PIXEL COMMAND v1"
+gh repo create pixel-command --private --source=. --push
+npm install
+npx wrangler login
+npx wrangler d1 create pixel-command     # copy the ID into wrangler.toml
+npx wrangler deploy
+npx wrangler secret put SETUP_TOKEN      # long random text, 16+ characters
+```
+Open the address wrangler prints, create your login, turn on two-factor, then install from Chrome.
+
+When ready for AI: `npx wrangler secret put GEMINI_API_KEY`
+Optional: `NVIDIA_API_KEY`, `GEMINI_MODEL`, `NVIDIA_MODEL`, `AI_DAILY_LIMIT` (default 200).
 
 GitHub Pages cannot run this app: it needs the Worker for sign-in and data.
 
-## Local run and test
+## Test in a terminal (no API key, no Cloudflare)
+Needs Node 24 (`node -v`). No packages to install.
+
+**Linux Mint / Ubuntu** (the apt version of Node is too old):
 ```
-npm install
-echo "SETUP_TOKEN=test-setup-token-1234567890" > .dev.vars
-npm run dev
-SETUP_TOKEN=test-setup-token-1234567890 node test.mjs   # use a fresh local database
+curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash
+source ~/.bashrc
+nvm install 24
+mkdir -p ~/pixel-command && cd ~/pixel-command
+unzip -o ~/Downloads/pixel-command.zip
+node local.mjs
+```
+
+```
+node local.mjs
+```
+Open http://localhost:8787 and paste the setup token shown in the terminal. Stop with Ctrl+C.
+Data is saved in `pixel-local.db` on this device. Delete that file to start again.
+Test data does not move to Cloudflare. The 07:00 report does not run locally; use the Daily report button.
+
+**Android (Termux):**
+```
+pkg update && pkg install nodejs unzip
+termux-setup-storage
+mkdir -p ~/pixel-command && cd ~/pixel-command
+unzip -o ~/storage/downloads/pixel-command.zip
+node local.mjs
+```
+
+**Automated tests** (two terminals):
+```
+DB_FILE=:memory: SETUP_TOKEN=test-setup-token-1234567890 node local.mjs
+SETUP_TOKEN=test-setup-token-1234567890 node test.mjs
 ```
 
 ## Files
@@ -32,6 +67,7 @@ SETUP_TOKEN=test-setup-token-1234567890 node test.mjs   # use a fresh local data
 | `schema.js` | Record fields, shared by server and app |
 | `app.js`, `app.css`, `index.html` | The app |
 | `sw.js`, `manifest.webmanifest`, `icon-*`, `screen-*` | PWA |
+| `local.mjs`, `test.mjs` | Run and test on your own device |
 | `_headers`, `.assetsignore`, `wrangler.toml` | Security headers and deployment |
 
 ## What works and what does not
