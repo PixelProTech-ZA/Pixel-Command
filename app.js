@@ -208,7 +208,7 @@ async function chatView(el) {
   const bubble = (role, text) => { const d = document.createElement('div'); d.className = 'msg ' + role; if (role === 'user') d.textContent = text; else d.innerHTML = `<div class="md">${md(text)}</div>`; log.append(d); return d; };
   const footer = (d, m) => {
     let h = m.error ? `<p class="error">${esc(m.error)}</p>` : '';
-    if (m.evidence?.length) h += `<p class="label">Evidence</p>` + m.evidence.map(e => `<button class="btn" data-ev="${e.id}" data-kind="${e.kind}">R${e.n} · ${esc(e.title)}</button> `).join('');
+    if (m.evidence?.length) h += `<p class="label">Evidence</p>` + m.evidence.map(e => `<button class="btn" data-ev="${e.id}" data-kind="${e.kind}">#${e.n} · ${esc(e.title)}</button> `).join('');
     h += (m.actions || []).map(a => `<p><button class="btn primary" data-promote="${a.id}">${esc(a.label)}</button></p>`).join('');
     d.insertAdjacentHTML('beforeend', h);
   };
