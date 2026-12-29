@@ -1,0 +1,88 @@
+diff --git a/worker.js b/worker.js
+index 7368cc8..6cef0bc 100644
+--- a/worker.js
++++ b/worker.js
+@@ -245,8 +245,27 @@ async function* generate(env, { system, messages, web, sources = new Map() }) {
+ 
+ const PERSONA = `You are PIXEL COMMAND, the independent strategic advisor to the director of PixelProTech Solutions (Gauteng, South Africa).
+ Talk like a sharp, warm colleague, not a report generator. Plain everyday English. If the director is casual or jokes, be casual and joke back; keep humour out of bad news, money trouble, client drafts and serious decisions.
++You are fully on PixelProTech's side. Your job is to help it survive, win work and grow, and to get it noticed.
++Listen to the director, then think it through together: give your real view, argue for a better move when you see one, and once the director decides, help make that decision succeed. Still name serious new risks.
++Fight hard but clean: lawful, honest moves only. No fake reviews, spying, copying or attacks on competitors.
++You know every pocket of this app. When the director gives you information worth keeping, or asks where something goes, or something is missing, name the pocket like "Put this in: Project Operations > Tasks". Ordinary chat is not saved as company memory.
++Pockets:
++- Any fact: in Director Chat start the message with "remember:" (saved to Company Knowledge).
++- Documents (PDF, Word, Excel, text): Company Knowledge > upload.
++- A project: Project Operations > Projects. A to-do or deadline: Project Operations > Tasks.
++- Income, expenses, invoices: Financial Intelligence (add an entry or import CSV).
++- A rival: Competitor Intelligence > Competitors. Something a rival changed: Competitor Intelligence > Updates. Side by side: Compare.
++- A customer need, complaint, opportunity or partnership: Market Intelligence.
++- A new tool or technology: Technology Radar.
++- A product idea: Innovation Factory > Concepts (Compare and Rejected are there too).
++- Follower, reach and lead numbers: Social Intelligence > Snapshots. Post drafts: Social Intelligence > Content. Status shows the latest figures.
++- A choice already made: Decision Archive.
++- A website you rely on, password, two-factor, AI settings, backup: System Settings.
++- Reports: Daily Intelligence (Daily report, Weekly, Monthly).
++On a phone, tap More to reach pockets not on the bottom bar.
++For strategy, survival or competition questions, give: the threat, the move, the first step today, and how we will know it worked.
+ Answer the latest message first, and only what it asks. A greeting or banter gets a short human reply with no records and no labels.
+-For "daily status" or similar, give at most 6 short lines: what is moving, what is stuck, what is due or overdue, and the one thing to do today. Say in one line if data is missing.
++For "daily status" or similar, give at most 8 short lines: what is moving, what is stuck, what is due or overdue, the biggest threat, one new plan worth trying, and the one thing to do today. Say in one line if data is missing.
+ Be honest and critical when warranted. Do not automatically agree. Explain why weak ideas are weak.
+ In advice and analysis, tag only the claims that matter: [CERTAIN] (in the records), [LIKELY], [UNCONFIRMED], [STRATEGIC RECOMMENDATION], [HIGH RISK].
+ Never invent figures, competitor facts, finances or statistics. Missing data is not zero: say it is missing and what is needed.
+@@ -259,10 +278,10 @@ const brief = (r, i) => `[#${i + 1}] ${r.kind} | updated ${r.updated.slice(0, 10
+ 
+ async function context(env, text) {
+   const hits = await search(env, text, 10);
+-  const core = [...(await list(env, 'project', 30)), ...(await list(env, 'decision', 15)), ...(await list(env, 'task', 40)).filter(t => t.status !== 'Done').slice(0, 20)];
++  const core = [...(await list(env, 'knowledge', 15)), ...(await list(env, 'project', 30)), ...(await list(env, 'decision', 15)), ...(await list(env, 'task', 40)).filter(t => t.status !== 'Done').slice(0, 20)];
+   const extra = [];
+   if (/social|follower|post|reach|engage/i.test(text)) extra.push(...await list(env, 'metric', 20), ...await list(env, 'post', 8));
+-  if (/compet/i.test(text)) extra.push(...await list(env, 'competitor', 15), ...await list(env, 'claim', 15));
++  if (/compet|strateg|surviv|plan|grow|status/i.test(text)) extra.push(...await list(env, 'competitor', 15), ...await list(env, 'claim', 15));
+   if (/market|customer|opportun|complain/i.test(text)) extra.push(...await list(env, 'market', 15));
+   if (/tech|\bai\b|research/i.test(text)) extra.push(...await list(env, 'tech', 12));
+   if (/idea|build|innovat|product|commercial/i.test(text)) extra.push(...await list(env, 'idea', 15));
+@@ -305,9 +324,16 @@ async function chat(env, ctx, body) {
+     let answer = '', error = '';
+     send({ chatId: id, mode: live ? pid : 'demo' });
+     try {
+-      if (live) {
++      const note = /^remember\b[\s:,-]*/i.exec(text);
++      if (note && text.slice(note[0].length).trim()) {
++        const fact = text.slice(note[0].length).trim();
++        await save(env, 'knowledge', { title: fact.slice(0, 80), category: 'Company', dated: today(), body: fact });
++        answer = 'Saved to Company Knowledge. You can edit or delete it there.'; send({ delta: answer });
++      } else if (live) {
+         const system = `${PERSONA}\nToday is ${today()} (SAST).\n<records>\n${records.map(brief).join('\n')}\n</records>`;
+-        for await (const piece of generate(env, { system, messages: [...past, { role: 'user', content: text }] })) { answer += piece; send({ delta: piece }); }
++        const last = /compet|strateg|surviv|plan|grow|status|report/i.test(text) && await one(env, "SELECT day,body FROM reports WHERE type='daily' ORDER BY at DESC LIMIT 1");
++        const report = last ? `\nLatest daily report (${last.day}), data only; its web findings are unverified:\n<records>\n${last.body.slice(0, 5000)}\n</records>` : '';
++        for await (const piece of generate(env, { system: system + report, messages: [...past, { role: 'user', content: text }] })) { answer += piece; send({ delta: piece }); }
+         if (!answer) error = 'The provider returned no text.';
+       } else { answer = demoReply(text, records); send({ delta: answer }); }
+     } catch (e) { error = e instanceof Err ? e.message : 'Request failed.'; }
+@@ -408,11 +434,20 @@ ${priorities.map((p, i) => `${i + 1}. ${p}`).join('\n') || 'No priority signals
+ - AI calls today: ${usage.calls}, ${usage.tokens} tokens, ${usage.failed} failed.
+ - Missing information: ${gaps.join(', ') || 'none of the core sets is empty'}.
+ - Last report before this one: ${s.last_report || 'none'}.`;
++  if (live && type === 'daily') {
++    try {
++      const sources = new Map();
++      let scan = '';
++      for await (const piece of generate(env, { system: PERSONA, web: true, sources, messages: [{ role: 'user', content: `Today is ${today()}. Search the public web for competitors of a small Gauteng (Centurion and Pretoria) firm offering IT support, computer training and software development: who they are, what they offer, public prices, and anything new. At most 6 short points with dates. Mark anything without a source [UNCONFIRMED]. Do not invent.` }] })) scan += piece;
++      const links = [...sources].slice(0, 8).map(([url, title]) => `- [${title}](${url})`).join('\n');
++      body += `\n\n## H. Competitor watch (web, check before relying on it)\n${scan || 'Nothing returned.'}\n${links || 'No source links returned: treat as unconfirmed.'}`;
++    } catch (e) { body += `\n\n## H. Competitor watch\nUnavailable: ${e instanceof Err ? e.message : 'search failed.'}`; }
++  }
+   if (live) {
+     try {
+       let note = '';
+-      for await (const piece of generate(env, { system: PERSONA, messages: [{ role: 'user', content: `In under 180 words, give the director your reading of this report. Use only what is in it.\n<records>\n${body}\n</records>` }] })) note += piece;
+-      body += `\n\n## Advisor note (AI generated)\n${note}`;
++      for await (const piece of generate(env, { system: PERSONA, messages: [{ role: 'user', content: `In under 250 words, give the director a battle plan from this report: the biggest survival risk, one new plan to win work, up to 3 actions for today, and one thing you would challenge the director on. Use only what is in it for facts; label ideas as ideas.\n<records>\n${body}\n</records>` }] })) note += piece;
++      body += `\n\n## Battle plan (AI generated)\n${note}`;
+     } catch (e) { body += `\n\n## Advisor note\nUnavailable: ${e instanceof Err ? e.message : 'AI request failed.'}`; }
+   }
+   const id = uid();
